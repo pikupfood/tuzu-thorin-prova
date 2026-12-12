@@ -1,0 +1,72 @@
+name: Ehi Tuzu
+# Insegna al Tuzu Pod a riconoscere «Ehi Tuzu» (modello microWakeWord, gira sul Pod senza internet).
+on:
+  push:
+    branches: [ehi-tuzu]
+    paths: ['ehi-tuzu/**', '.github/workflows/ehi-tuzu.yml']
+  workflow_dispatch:
+    inputs:
+      passi:
+        description: Passi di addestramento
+        default: '10000'
+
+jobs:
+  addestra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      PASSI: ${{ github.event.inputs.passi || '10000' }}
+      CAMPIONI: '4000'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Spazio sul disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Programmi
+        run: |
+          sudo apt-get install -y -q espeak-ng unzip
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -q 'git+https://github.com/whatsnowplaying/audio-metadata@d4ebb238e6a401bb1a5aaaac60c9e2b3cb30929f'
+          pip install -q 'git+https://github.com/kahrendt/microWakeWord'
+          pip install -q piper-sample-generator
+      - name: Voci
+        working-directory: ehi-tuzu
+        run: bash genera.sh
+      - name: Esempi da ascoltare
+        uses: actions/upload-artifact@v4
+        with:
+          name: esempi
+          path: |
+            ehi-tuzu/positivi/p_hey_1*.wav
+            ehi-tuzu/positivi/p_it1_1*.wav
+            ehi-tuzu/positivi/p_it3_1*.wav
+      - name: Sottofondo e impronte
+        working-directory: ehi-tuzu
+        run: python prepara.py && df -h /
+      - name: Addestra
+        working-directory: ehi-tuzu
+        run: |
+          python -m microwakeword.model_train_eval \
+            --training_config=training_parameters.yaml \
+            --train 1 --restore_checkpoint 1 \
+            --test_tf_nonstreaming 0 --test_tflite_nonstreaming 0 --test_tflite_nonstreaming_quantized 0 \
+            --test_tflite_streaming 0 --test_tflite_streaming_quantized 1 \
+            --use_weights best_weights \
+            mixednet --pointwise_filters "64,64,64,64" --repeat_in_block "1, 1, 1, 1" \
+            --mixconv_kernel_sizes '[5], [7,11], [9,15], [23]' --residual_connection "0,0,0,0" \
+            --first_conv_filters 32 --first_conv_kernel_size 5 --stride 3 2>&1 | tee addestra.log
+      - name: Modello
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ehi-tuzu
+          path: |
+            ehi-tuzu/trained_models/ehi_tuzu/tflite_stream_state_internal_quant/*.tflite
+            ehi-tuzu/trained_models/ehi_tuzu/tflite_stream_state_internal_quant/*.txt
+            ehi-tuzu/trained_models/ehi_tuzu/*.txt
+            ehi-tuzu/addestra.log
+            ehi-tuzu/training_parameters.yaml
