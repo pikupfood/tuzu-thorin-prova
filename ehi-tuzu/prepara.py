@@ -36,14 +36,29 @@ if not os.path.exists("mit_rirs"):
     salva(datasets.load_dataset("davidscripka/MIT_environmental_impulse_responses", split="train", streaming=True), "mit_rirs")
 
 if not os.path.exists("audioset_16k"):
-    # AudioSet ora sta in file parquet: ne basta uno (circa 500 suoni), come il vecchio bal_train09.
-    ds = datasets.load_dataset(
-        "parquet",
-        data_files="https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train/09.parquet",
-        split="train",
-    )
-    ds = ds.cast_column("audio", datasets.Audio(sampling_rate=16000))
-    salva(enumerate(ds), "audioset_16k", rows_key=True)
+    # AudioSet ora sta in file parquet scritti con una libreria più nuova: si leggono a mano.
+    import io
+
+    import librosa
+    import pyarrow.parquet as pq
+    import soundfile
+
+    sh("wget -q -O audioset.parquet https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train/09.parquet")
+    os.makedirs("audioset_16k")
+    tab = pq.read_table("audioset.parquet", columns=["audio"])
+    fatti = 0
+    for i, a in enumerate(tqdm(tab.column("audio").to_pylist())):
+        try:
+            x, sr = soundfile.read(io.BytesIO(a["bytes"]), dtype="float32", always_2d=True)
+        except Exception as e:
+            print("salto", i, e)
+            continue
+        x = librosa.resample(x.mean(axis=1), orig_sr=sr, target_sr=16000)
+        scipy.io.wavfile.write(f"audioset_16k/{i:05d}.wav", 16000, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+        fatti += 1
+    print("audioset:", fatti, "suoni")
+    del tab
+    os.remove("audioset.parquet")
 
 if not os.path.exists("fma_16k"):
     os.makedirs("fma", exist_ok=True)
