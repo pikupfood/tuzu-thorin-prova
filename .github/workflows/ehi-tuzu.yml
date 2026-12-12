@@ -33,7 +33,7 @@ jobs:
           pip install -q 'git+https://github.com/whatsnowplaying/audio-metadata@d4ebb238e6a401bb1a5aaaac60c9e2b3cb30929f'
           pip install -q 'git+https://github.com/kahrendt/microWakeWord'
           pip install -q piper-sample-generator
-          pip install -q 'datasets>=2.14,<4' soundfile librosa 'audiomentations>=0.36,<0.43'
+          pip install -q 'datasets>=2.14,<4' soundfile librosa 'audiomentations>=0.36,<0.43' tensorboard
           git clone -q --depth 1 https://github.com/rhasspy/piper-sample-generator ../psg
           git clone -q --depth 1 https://github.com/kahrendt/microWakeWord ../mww
           echo "PYTHONPATH=$(cd .. && pwd)/psg:$(cd .. && pwd)/mww" >> $GITHUB_ENV
@@ -54,6 +54,7 @@ jobs:
       - name: Addestra
         working-directory: ehi-tuzu
         run: |
+          set -o pipefail
           python -m microwakeword.model_train_eval \
             --training_config=training_parameters.yaml \
             --train 1 --restore_checkpoint 1 \
