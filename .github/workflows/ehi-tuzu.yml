@@ -33,6 +33,8 @@ jobs:
           pip install -q 'git+https://github.com/whatsnowplaying/audio-metadata@d4ebb238e6a401bb1a5aaaac60c9e2b3cb30929f'
           pip install -q 'git+https://github.com/kahrendt/microWakeWord'
           pip install -q piper-sample-generator
+          git clone -q --depth 1 https://github.com/rhasspy/piper-sample-generator ../psg
+          echo "PYTHONPATH=$(cd .. && pwd)/psg" >> $GITHUB_ENV
       - name: Voci
         working-directory: ehi-tuzu
         run: bash genera.sh
