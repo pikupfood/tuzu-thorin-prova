@@ -7,6 +7,7 @@ mkdir -p voci giri positivi negativi
 
 scarica() { [ -f "voci/$2" ] || wget -q -O "voci/$2" "$1"; }
 scarica 'https://github.com/rhasspy/piper-sample-generator/releases/download/v2.0.0/en_US-libritts_r-medium.pt' libritts.pt
+[ -f voci/libritts.pt.json ] || cp "$PYTHONPATH/models/en_US-libritts_r-medium.pt.json" voci/libritts.pt.json
 for v in it/it_IT/paola/medium/it_IT-paola-medium it/it_IT/riccardo/x_low/it_IT-riccardo-x_low; do
   b=$(basename $v)
   scarica "https://huggingface.co/rhasspy/piper-voices/resolve/main/$v.onnx?download=true" $b.onnx
