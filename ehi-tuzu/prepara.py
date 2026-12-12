@@ -21,10 +21,14 @@ def sh(cmd):
     subprocess.run(cmd, shell=True, check=True)
 
 
-def salva(rows, out, key=lambda r: r["audio"]["path"].split("/")[-1]):
+def salva(rows, out, key=lambda r: r["audio"]["path"].split("/")[-1], rows_key=False):
     os.makedirs(out, exist_ok=True)
     for row in tqdm(rows):
-        name = key(row).rsplit(".", 1)[0] + ".wav"
+        if rows_key:
+            i, row = row
+            name = f"{i:05d}.wav"
+        else:
+            name = key(row).rsplit(".", 1)[0] + ".wav"
         scipy.io.wavfile.write(os.path.join(out, name), 16000, (row["audio"]["array"] * 32767).astype(np.int16))
 
 
@@ -32,12 +36,14 @@ if not os.path.exists("mit_rirs"):
     salva(datasets.load_dataset("davidscripka/MIT_environmental_impulse_responses", split="train", streaming=True), "mit_rirs")
 
 if not os.path.exists("audioset_16k"):
-    os.makedirs("audioset", exist_ok=True)
-    sh("wget -q -O audioset/bal_train09.tar https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train09.tar")
-    sh("cd audioset && tar -xf bal_train09.tar && rm bal_train09.tar")
-    ds = datasets.Dataset.from_dict({"audio": [str(i) for i in Path("audioset/audio").glob("**/*.flac")]})
-    salva(ds.cast_column("audio", datasets.Audio(sampling_rate=16000)), "audioset_16k")
-    sh("rm -rf audioset")
+    # AudioSet ora sta in file parquet: ne basta uno (circa 500 suoni), come il vecchio bal_train09.
+    ds = datasets.load_dataset(
+        "parquet",
+        data_files="https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train/09.parquet",
+        split="train",
+    )
+    ds = ds.cast_column("audio", datasets.Audio(sampling_rate=16000))
+    salva(enumerate(ds), "audioset_16k", rows_key=True)
 
 if not os.path.exists("fma_16k"):
     os.makedirs("fma", exist_ok=True)
